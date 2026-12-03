@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><title>Dashboard Lab-3</title>
+<style>body{font-family:sans-serif;max-width:760px;margin:24px auto;padding:0 12px}button{padding:10px 16px;margin-right:8px}
+pre{background:#111;color:#7f7;padding:10px;height:320px;overflow:auto}#now{font-size:1.2em;margin:12px 0}.alert{color:#c00;font-weight:bold}</style></head>
+<body><h2>Dashboard Telemetri Lab-3</h2>
+<p>Status WS: <b id="st">menghubungkan...</b></p>
+<label>Node ID <input id="node" value="esp32-bengkulu-01"></label>
+<div id="now">Belum ada data</div>
+<button onclick="pump('ON')">Nyalakan Pompa</button><button onclick="pump('OFF')">Matikan</button>
+<pre id="log"></pre>
+<script>
+let ws;
+const $ = id => document.getElementById(id);
+function log(t){ $('log').textContent = new Date().toLocaleTimeString()+' '+t+'\n'+$('log').textContent.slice(0,8000); }
+function connect(){
+  ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/dashboard');
+  ws.onopen = () => $('st').textContent='terhubung';
+  ws.onclose = () => { $('st').textContent='terputus'; setTimeout(connect,2000); };
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data), d = m.data;
+    if(m.type==='TELEMETRY'){
+      $('now').textContent = `Air ${d.water_level_cm} cm | ${d.temp_c} °C | ${d.hum_pct} % | pompa ${d.pump_state}`;
+      $('now').className = d.alert ? 'alert' : '';
+    }
+    log(m.type+' '+JSON.stringify(d));
+  };
+}
+function pump(s){ if(ws.readyState===1) ws.send(JSON.stringify({type:'PUMP_CMD',node_id:$('node').value,pump_state:s})); }
+connect();
+</script></body></html>
